@@ -7,6 +7,8 @@ on:
       - 'Vashti_foto/**'
       - '.github/workflows/catalog-sync.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '17 */5 * * *'
 
 permissions: {}
 
@@ -17,6 +19,13 @@ concurrency:
 jobs:
   sync:
     if: github.ref == 'refs/heads/main'
+    name: Sync ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(github.event_name == 'schedule' && '["cloudflare-preview"]' || '["production","cloudflare-preview"]') }}
+    env:
+      CATALOG_ENDPOINT: ${{ matrix.target == 'production' && 'https://catalog.vashtifashion.com.br/api/catalog' || 'https://catalogo-preview.xu15881073621.workers.dev/api/catalog' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -34,7 +43,7 @@ jobs:
           import {readFileSync} from 'node:fs';
           import {setTimeout as delay} from 'node:timers/promises';
 
-          const endpoint = 'https://catalog.vashtifashion.com.br/api/catalog';
+          const endpoint = process.env.CATALOG_ENDPOINT;
           const audience = endpoint + '/github';
           const images = [];
           for (const entry of readFileSync('image-tree', 'utf8').split('\0')) {
